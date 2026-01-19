@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kas Kelompok 4 | Premium Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .glass { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 min-h-screen p-4 flex flex-col items-center justify-center">
+
+    <div class="max-w-5xl w-full glass rounded-3xl shadow-2xl overflow-hidden border border-white/20">
+        <div class="bg-blue-600 p-6 text-white text-center">
+            <h1 class="text-2xl font-bold tracking-tight uppercase">Dashboard Kas Organisasi</h1>
+            <p class="text-blue-100 text-xs mt-1 opacity-80 uppercase tracking-widest">Cloud Computing • Kelompok 4</p>
+            <div id="quote-area" class="mt-4 p-3 bg-white/10 rounded-xl text-xs italic font-light">"Loading quote..."</div>
+        </div>
+
+        <div class="p-8">
+            <div id="login-form" class="max-w-md mx-auto space-y-4">
+                <input type="email" id="email" placeholder="Email Admin" class="w-full p-4 bg-slate-50 border rounded-2xl outline-none focus:ring-2 focus:ring-blue-500">
+                <input type="password" id="password" placeholder="Password" class="w-full p-4 bg-slate-50 border rounded-2xl outline-none focus:ring-2 focus:ring-blue-500">
+                <button onclick="handleLogin()" class="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl shadow-lg hover:bg-blue-700 transition-all">Akses Sistem</button>
+            </div>
+
+            <div id="main-app" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-10">
+                
+                <div class="space-y-4">
+                    <h2 class="text-lg font-bold text-slate-800 border-b pb-2">Input Transaksi</h2>
+                    <form id="kas-form" class="space-y-3 text-sm">
+                        <input type="text" id="nama" placeholder="Nama Transaksi" class="w-full p-3 bg-slate-50 border rounded-xl outline-none focus:border-blue-500" required>
+                        
+                        <div class="grid grid-cols-2 gap-3">
+                            <select id="kategori" class="p-3 bg-slate-50 border rounded-xl outline-none focus:border-blue-500">
+                                <option value="Iuran">Iuran</option>
+                                <option value="Sumbangan">Sumbangan</option>
+                                <option value="Belanja">Belanja</option>
+                            </select>
+                            <select id="status" class="p-3 bg-slate-50 border rounded-xl outline-none focus:border-blue-500">
+                                <option value="Lunas">Lunas</option>
+                                <option value="Pending">Pending</option>
+                            </select>
+                        </div>
+
+                        <textarea id="deskripsi" placeholder="Deskripsi Transaksi..." class="w-full p-3 bg-slate-50 border rounded-xl outline-none focus:border-blue-500" required></textarea>
+                        
+                        <div class="grid grid-cols-2 gap-3">
+                            <input type="date" id="tanggal" class="p-3 bg-slate-50 border rounded-xl outline-none focus:border-blue-500" required>
+                            <input type="text" id="userid" placeholder="UserID" class="p-3 bg-slate-200 border rounded-xl outline-none cursor-not-allowed" readonly>
+                        </div>
+                        
+                        <button type="submit" class="w-full bg-emerald-500 text-white font-bold py-4 rounded-xl shadow-lg hover:bg-emerald-600 transition-all">Simpan ke Cloud</button>
+                    </form>
+                </div>
+
+                <div class="space-y-4">
+                    <h2 class="text-lg font-bold text-slate-800 border-b pb-2">Riwayat Cloud</h2>
+                    <div class="bg-slate-50 border rounded-2xl overflow-hidden h-[340px] overflow-y-auto">
+                        <table class="w-full text-[10px] md:text-xs">
+                            <thead class="bg-slate-200 sticky top-0">
+                                <tr>
+                                    <th class="p-3 text-left">Nama</th>
+                                    <th class="p-3">Kategori</th>
+                                    <th class="p-3 text-right">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="data-tabel"></tbody>
+                        </table>
+                    </div>
+                    <button onclick="handleLogout()" class="w-full py-2 text-slate-400 hover:text-red-500 text-xs font-bold uppercase transition-colors">Logout</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        // GANTI INI DENGAN CONFIG ASLI ANDA!
+       const firebaseConfig = {
+  apiKey: "AIzaSyCPJBGdYDEDCpn7kWKfYvSeIpOPlzeeK2U",
+  authDomain: "kas-organisasi-2e7fa.firebaseapp.com",
+  databaseURL: "https://kas-organisasi-2e7fa-default-rtdb.firebaseio.com",
+  projectId: "kas-organisasi-2e7fa",
+  storageBucket: "kas-organisasi-2e7fa.firebasestorage.app",
+  messagingSenderId: "638215482993",
+  appId: "1:638215482993:web:95e8a6640bf9d8462fb5d0",
+  measurementId: "G-MPF4HGX2CB"
+};
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // API Quote (Wajib)
+        fetch('https://quotes.liupurnomo.com/').then(res => res.json()).then(data => {
+            document.getElementById('quote-area').innerText = `"${data.text}" — ${data.author}`;
+        });
+
+        // Auth Logic
+        window.handleLogin = () => {
+            const e = document.getElementById('email').value;
+            const p = document.getElementById('password').value;
+            signInWithEmailAndPassword(auth, e, p).catch(err => Swal.fire('Gagal', err.message, 'error'));
+        };
+        window.handleLogout = () => signOut(auth);
+
+        // Save Data (6 Fields: Nama, Kategori, Deskripsi, Status, Tanggal, UserID)
+        document.getElementById('kas-form').onsubmit = async (e) => {
+            e.preventDefault();
+            try {
+                await addDoc(collection(db, "kas_kel4"), {
+                    nama: document.getElementById('nama').value,
+                    kategori: document.getElementById('kategori').value,
+                    deskripsi: document.getElementById('deskripsi').value,
+                    status: document.getElementById('status').value,
+                    tanggal: document.getElementById('tanggal').value,
+                    userID_penginput: auth.currentUser.uid,
+                    created_at: new Date()
+                });
+                Swal.fire({ icon: 'success', title: 'Berhasil!', text: 'Data tersimpan di Firestore', timer: 2000, showConfirmButton: false });
+                e.target.reset();
+                document.getElementById('userid').value = auth.currentUser.uid;
+            } catch (err) { Swal.fire('Error', err.message, 'error'); }
+        };
+
+        // UI & Real-time Update
+        onAuthStateChanged(auth, (user) => {
+            document.getElementById('login-form').classList.toggle('hidden', !!user);
+            document.getElementById('main-app').classList.toggle('hidden', !user);
+
+            if (user) {
+                document.getElementById('userid').value = user.uid; // Set otomatis UserID
+                const q = query(collection(db, "kas_kel4"), orderBy("created_at", "desc"));
+                onSnapshot(q, (snapshot) => {
+                    const tbody = document.getElementById('data-tabel');
+                    tbody.innerHTML = '';
+                    snapshot.forEach((doc) => {
+                        const d = doc.data();
+                        tbody.innerHTML += `
+                            <tr class="border-b hover:bg-white transition-colors">
+                                <td class="p-3 font-semibold text-slate-700">${d.nama}</td>
+                                <td class="p-3 text-center text-slate-500">${d.kategori}</td>
+                                <td class="p-3 text-right font-bold ${d.status === 'Lunas' ? 'text-emerald-600' : 'text-amber-500'}">
+                                    ${d.status}
+                                </td>
+                            </tr>
+                        `;
+                    });
+                });
+            }
+        });
+    </script>
+</body>
+</html>
